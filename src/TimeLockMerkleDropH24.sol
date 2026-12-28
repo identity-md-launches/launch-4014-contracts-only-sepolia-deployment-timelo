@@ -75,11 +75,13 @@ contract TimeLockMerkleDropH24 is ReentrancyGuard {
     }
 
     /// @notice Record the caller at an unused index during the 24-hour window.
+    /// @dev Requires a nonempty proof: a tree with a single leaf equal to the root cannot be claimed.
     function claim(uint256 index, bytes32 leaf, bytes32[] calldata proof) external {
         if (block.timestamp < UNLOCK_AT) revert NotYetUnlocked();
         if (block.timestamp >= EXPIRES_AT) revert DropExpired();
         if (isClaimed(index)) revert AlreadyClaimed();
-        if (!verifyLeaf(leaf, proof)) revert InvalidProof();
+        // An empty proof would accept the public root itself as a leaf, so claims need at least one sibling.
+        if (proof.length == 0 || !verifyLeaf(leaf, proof)) revert InvalidProof();
 
         // The exclusive upper bound EXPIRES_AT fits in uint64.
         uint64 claimedAt = uint64(block.timestamp);
